@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bedo Commercial Building — Interactive 3D Architectural Model</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js r128 & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+            box-sizing: border-box;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0f172a;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* Custom Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.15);
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        /* Custom Scrollbar for HUD */
+        .hud-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .hud-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .hud-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="text-slate-100 select-none">
+
+    <!-- 3D Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- Top-Left Project Badge & Specs -->
+    <div class="fixed top-4 left-4 z-20 max-w-xs sm:max-w-sm pointer-events-auto">
+        <div class="bg-slate-900/80 backdrop-blur-md border border-white/15 rounded-2xl p-4 shadow-2xl">
+            <div class="flex items-center justify-between gap-3">
+                <div>
+                    <span class="inline-block px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-400/30 rounded-full mb-1">
+                        Bedo Project • 1 Unit = 1 Ft
+                    </span>
+                    <h1 class="text-base sm:text-lg font-bold text-white leading-tight">
+                        Commercial Complex 3D
+                    </h1>
+                </div>
+                <button id="toggle-specs-btn" class="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 transition" title="Toggle Specs">
+                    <svg id="specs-chevron" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </button>
+            </div>
+            <div id="specs-content" class="mt-3 pt-3 border-t border-white/10 grid grid-cols-2 gap-2 text-xs">
+                <div class="bg-white/5 rounded-xl p-2">
+                    <div class="text-slate-400 text-[10px] uppercase">Plot Size</div>
+                    <div class="font-semibold text-white">35'-0" × 51'-0"</div>
+                </div>
+                <div class="bg-white/5 rounded-xl p-2">
+                    <div class="text-slate-400 text-[10px] uppercase">Built-up Area</div>
+                    <div class="font-semibold text-white">1012 / 1350 sq.ft</div>
+                </div>
+                <div class="bg-white/5 rounded-xl p-2">
+                    <div class="text-slate-400 text-[10px] uppercase">Commercial</div>
+                    <div class="font-semibold text-white">4 Shops • 4 Halls</div>
+                </div>
+                <div class="bg-white/5 rounded-xl p-2">
+                    <div class="text-slate-400 text-[10px] uppercase">Core & Grid</div>
+                    <div class="font-semibold text-white">5'×5' Lift • 11 Cols</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Collapsible Controls HUD -->
+    <div class="fixed top-4 right-4 z-20 flex flex-col items-end pointer-events-auto">
+        <!-- Collapse Toggle Button -->
+        <button id="toggle-hud-btn" class="mb-2 flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/85 hover:bg-slate-800/90 backdrop-blur-md border border-white/15 text-xs font-semibold text-white shadow-xl transition">
+            <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+            </svg>
+            <span id="hud-toggle-label">Hide Controls</span>
+        </button>
+
+        <!-- HUD Panel -->
+        <div id="hud-panel" class="w-72 sm:w-80 max-h-[calc(100vh-5.5rem)] overflow-y-auto hud-scroll bg-slate-900/85 backdrop-blur-md border border-white/15 rounded-2xl p-4 shadow-2xl space-y-4 transition-all duration-300">
+            
+            <!-- View Mode -->
+            <div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">View Mode</div>
+                <div class="grid grid-cols-3 gap-1.5 bg-slate-950/60 p-1 rounded-xl border border-white/10">
+                    <button data-mode="architectural" class="view-mode-btn px-2 py-1.5 rounded-lg text-xs font-medium bg-sky-500 text-white shadow transition">
+                        Arch
+                    </button>
+                    <button data-mode="structural" class="view-mode-btn px-2 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition">
+                        Structure
+                    </button>
+                    <button data-mode="xray" class="view-mode-btn px-2 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition">
+                        X-Ray
+                    </button>
+                </div>
+            </div>
+
+            <!-- Exploded View Slider -->
+            <div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Exploded View</span>
+                    <span id="explode-val" class="text-xs font-mono font-semibold text-sky-400">0%</span>
+                </div>
+                <input id="explode-slider" type="range" min="0" max="100" value="0" class="w-full">
+            </div>
+
+            <!-- Floor Visibility Toggles -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Floor Visibility</span>
+                    <button id="toggle-all-floors" class="text-[11px] font-medium text-sky-400 hover:text-sky-300 transition">Show All</button>
+                </div>
+                <div class="space-y-1.5" id="floor-toggles">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Camera Presets -->
+            <div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Camera Presets</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button data-cam="iso" class="cam-btn px-2.5 py-2 rounded-xl bg-white/5 hover:bg-sky-500/20 hover:border-sky-400/40 border border-white/10 text-xs font-medium text-slate-200 transition">
+                        Isometric
+                    </button>
+                    <button data-cam="front" class="cam-btn px-2.5 py-2 rounded-xl bg-white/5 hover:bg-sky-500/20 hover:border-sky-400/40 border border-white/10 text-xs font-medium text-slate-200 transition">
+                        Front Elevation
+                    </button>
+                    <button data-cam="left" class="cam-btn px-2.5 py-2 rounded-xl bg-white/5 hover:bg-sky-500/20 hover:border-sky-400/40 border border-white/10 text-xs font-medium text-slate-200 transition">
+                        Left Road Side
+                    </button>
+                    <button data-cam="top" class="cam-btn px-2.5 py-2 rounded-xl bg-white/5 hover:bg-sky-500/20 hover:border-sky-400/40 border border-white/10 text-xs font-medium text-slate-200 transition">
+                        Top Plan
+                    </button>
+                    <button data-cam="shops" class="cam-btn col-span-2 px-2.5 py-2 rounded-xl bg-white/5 hover:bg-sky-500/20 hover:border-sky-400/40 border border-white/10 text-xs font-medium text-slate-200 transition">
+                        Ground Shops & Entry
+                    </button>
+                </div>
+            </div>
+
+            <!-- Controls Hint -->
+            <div class="pt-2 border-t border-white/10 text-[11px] text-slate-400 flex items-center justify-between">
+                <span>Drag: Orbit • Scroll: Zoom</span>
+                <span>Right-drag: Pan</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // BEDO COMMERCIAL BUILDING — 3D ARCHITECTURAL MODEL (1 unit = 1 foot)
+        // =====================================================================
+
+        let scene, camera, renderer, controls;
+        const floorGroups = {};
+        const floorConfigs = [
+            { id: 'terrace', label: 'Terrace & Canopy', sub: 'Y: 46.5\'+', baseY: 46.5, explodeIndex: 5, color: '#38bdf8' },
+            { id: 'floor3',  label: '3rd Floor Hall',   sub: '922 sq.ft + Balcony', baseY: 36.0, explodeIndex: 4, color: '#818cf8' },
+            { id: 'floor2',  label: '2nd Floor Hall',   sub: '922 sq.ft + Balcony', baseY: 25.5, explodeIndex: 3, color: '#a78bfa' },
+            { id: 'floor1',  label: '1st Floor Hall',   sub: '922 sq.ft + Balcony', baseY: 15.0, explodeIndex: 2, color: '#c084fc' },
+            { id: 'ground',  label: 'Ground Floor',     sub: '4 Shops + Corridor',  baseY: 4.5,  explodeIndex: 1, color: '#34d399' },
+            { id: 'lower',   label: 'Lower Ground',     sub: '755 sq.ft Basement',  baseY: -6.0, explodeIndex: 0, color: '#fbbf24' }
+        ];
+
+        // Track meshes by category for View Mode switching
+        const archMeshes = [];
+        const structMeshes = [];
+        const glassMeshes = [];
+
+        // Exploded view & camera animation state
+        let targetExplode = 0;
+        let currentExplode = 0;
+        let camAnim = null;
+
+        // Shared Dimensions (1 unit = 1 ft)
+        const PLOT_W = 35.0;
+        const PLOT_D = 51.0;
+        const BASE_W = 24.17; // 24'-2"
+        const BASE_D = 39.58; // 39'-7"
+        const FLOOR_H = 10.5;
+        const CANTILEVER_L = 5.0;
+        const BALCONY_D = 4.5;
+
+        // Coordinate origin centered on plot (0, 0, 0)
+        // Plot X: -17.5 to +17.5 | Plot Z: -25.5 (Rear) to +25.5 (Front)
+        const GRID_X = {
+            A: -7.5,          // Leaves 10' private road on left (-17.5 to -7.5)
+            B: 2.5,           // A + 10'
+            C: 8.33,          // B + 5'-10"
+            D: 16.67          // C + 8'-4" (Total 24'-2")
+        };
+        const GRID_Z = {
+            1: -23.0,         // Leaves 2'-6" rear setback (-25.5 to -23.0)
+            3: -7.75,         // 1 + 15'-3"
+            4: 4.25,          // 3 + 12'-0"
+            5: 16.67          // 4 + 12'-5" (Total 39'-8", leaves ~8'-10" front setback)
+        };
+
+        // 11 RCC Column locations
+        const COLUMNS = [
+            { id: 'A1', x: GRID_X.A, z: GRID_Z[1], w: 1.5, d: 0.85 },
+            { id: 'B1', x: GRID_X.B, z: GRID_Z[1], w: 0.85, d: 1.25 },
+            { id: 'C1', x: GRID_X.C, z: GRID_Z[1], w: 0.85, d: 1.5 },
+            { id: 'D1', x: GRID_X.D, z: GRID_Z[1], w: 0.85, d: 1.5 },
+            { id: 'A3', x: GRID_X.A, z: GRID_Z[3], w: 1.67, d: 1.0 },
+            { id: 'C3', x: GRID_X.C, z: GRID_Z[3], w: 1.5, d: 0.85 },
+            { id: 'D3', x: GRID_X.D, z: GRID_Z[3], w: 1.67, d: 1.0 },
+            { id: 'A4', x: GRID_X.A, z: GRID_Z[4], w: 1.67, d: 1.0 },
+            { id: 'D4', x: GRID_X.D, z: GRID_Z[4], w: 1.67, d: 1.0 },
+            { id: 'A5', x: GRID_X.A, z: GRID_Z[5], w: 1.67, d: 1.0 },
+            { id: 'D5', x: GRID_X.D, z: GRID_Z[5], w: 1.67, d: 1.0 }
+        ];
+
+        // Materials Library
+        let MAT = {};
+
+        function createMaterials() {
+            MAT = {
+                concreteWall: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75, metalness: 0.05 }),
+                interiorWall: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 }),
+                darkAccent:   new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.2 }),
+                rccColumn:    new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7, metalness: 0.1 }),
+                rccHighlight: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4, metalness: 0.2 }),
+                slab:         new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 }),
+                floorTile:    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }),
+                basementFloor:new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 }),
+                wood:         new THREE.MeshStandardMaterial({ color: 0x9a5b32, roughness: 0.65, metalness: 0.05 }),
+                woodDark:     new THREE.MeshStandardMaterial({ color: 0x6b3e20, roughness: 0.7 }),
+                glass:        new THREE.MeshPhysicalMaterial({
+                    color: 0x7dd3fc,
+                    transparent: true,
+                    opacity: 0.42,
+                    roughness: 0.1,
+                    metalness: 0.25,
+                    side: THREE.DoubleSide
+                }),
+                glassRailing: new THREE.MeshPhysicalMaterial({
+                    color: 0xbae6fd,
+                    transparent: true,
+                    opacity: 0.38,
+                    roughness: 0.08,
+                    metalness: 0.2,
+                    side: THREE.DoubleSide
+                }),
+                shutter:      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.55 }),
+                liftWall:     new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }),
+                liftDoor:     new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.7 }),
+                stair:        new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.7 }),
+                toiletTile:   new THREE.MeshStandardMaterial({ color: 0xccfbf1, roughness: 0.5 }),
+                asphalt:      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.95 }),
+                privateRoad:  new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 }),
+                plotGround:   new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 }),
+                greenery:     new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.8 }),
+                signBoard:    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.3 })
+            };
+        }
+
+        // Helper to create a box mesh and register it for view modes
+        function addBox(parent, w, h, d, x, y, z, material, category = 'arch', castShadow = true, receiveShadow = true) {
+            const geo = new THREE.BoxGeometry(w, h, d);
+            const mesh = new THREE.Mesh(geo, material);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = castShadow;
+            mesh.receiveShadow = receiveShadow;
+            mesh.userData.origMat = material;
+            parent.add(mesh);
+
+            if (category === 'arch') archMeshes.push(mesh);
+            else if (category === 'struct') structMeshes.push(mesh);
+            else if (category === 'glass') glassMeshes.push(mesh);
+            return mesh;
+        }
+
+        // Helper to build a staircase flight
+        function addStairs(parent, x, yStart, zStart, width, totalRise, totalRun, steps, directionZ = 1) {
+            const stepH = totalRise / steps;
+            const stepD = totalRun / steps;
+            for (let i = 0; i < steps; i++) {
+                const h = stepH * (i + 1);
+                const y = yStart + h / 2;
+                const z = zStart + directionZ * (stepD * i + stepD / 2);
+                addBox(parent, width, h, stepD, x, y, z, MAT.stair, 'arch');
+            }
+        }
+
+        // Helper to build the 11 RCC columns + primary beam grid for a floor
+        function addFloorStructure(parent, height, includeCantileverBeams = false) {
+            // 11 RCC Columns
+            COLUMNS.forEach(col => {
+                addBox(parent, col.w, height, col.d, col.x, height / 2, col.z, MAT.rccColumn, 'struct');
+            });
+
+            // Perimeter & Main Beams at top of floor (10" x 20" -> 0.85' x 1.65')
+            const beamY = height - 0.85;
+            const beamH = 1.4;
+            const beamW = 0.85;
+
+            // Longitudinal beams (along Z) on Grid A and Grid D
+            addBox(parent, beamW, beamH, BASE_D, GRID_X.A, beamY, (GRID_Z[1] + GRID_Z[5]) / 2, MAT.rccColumn, 'struct');
+            addBox(parent, beamW, beamH, BASE_D, GRID_X.D, beamY, (GRID_Z[1] + GRID_Z[5]) / 2, MAT.rccColumn, 'struct');
+
+            // Transverse beams (along X) on Rows 1, 3, 4, 5
+            const spanW = includeCantileverBeams ? BASE_W + CANTILEVER_L : BASE_W;
+            const spanCenterX = includeCantileverBeams ? (GRID_X.A - CANTILEVER_L + GRID_X.D) / 2 : (GRID_X.A + GRID_X.D) / 2;
+
+            [GRID_Z[1], GRID_Z[3], GRID_Z[4], GRID_Z[5]].forEach(z => {
+                addBox(parent, spanW, beamH, beamW, spanCenterX, beamY, z, MAT.rccColumn, 'struct');
+            });
+
+            // Front balcony cantilever beams if upper floor
+            if (includeCantileverBeams) {
+                addBox(parent, beamW, beamH, BALCONY_D, GRID_X.A, beamY, GRID_Z[5] + BALCONY_D / 2, MAT.rccColumn, 'struct');
+                addBox(parent, beamW, beamH, BALCONY_D, GRID_X.D, beamY, GRID_Z[5] + BALCONY_D / 2, MAT.rccColumn, 'struct');
+                addBox(parent, spanW, beamH, 0.5, spanCenterX, beamY, GRID_Z[5] + BALCONY_D, MAT.rccColumn, 'struct');
+            }
+        }
+
+        // Helper to build the 5'x5' Lift Shaft & Rear-Right Staircase Core
+        function addCore(parent, height, includeToilet = true, isBasement = false) {
+            // 5'x5' Lift Shaft between Grid B (2.5) and C (8.33), at Row 1 (-23.0)
+            const liftX = (GRID_X.B + GRID_X.C) / 2; // ~5.41
+            const liftZ = GRID_Z[1] + 2.75;          // -20.25
+            const liftW = 5.4;
+            const liftD = 5.4;
+
+            // Lift back, left, right walls
+            addBox(parent, liftW, height, 0.5, liftX, height / 2, liftZ - liftD / 2, MAT.liftWall, 'struct');
+            addBox(parent, 0.5, height, liftD, liftX - liftW / 2, height / 2, liftZ, MAT.liftWall, 'struct');
+            addBox(parent, 0.5, height, liftD, liftX + liftW / 2, height / 2, liftZ, MAT.liftWall, 'struct');
+            // Lift front door frame
+            addBox(parent, 3.2, 7.2, 0.3, liftX, 3.6, liftZ + liftD / 2, MAT.liftDoor, 'arch');
+            addBox(parent, liftW, height - 7.2, 0.4, liftX, 7.2 + (height - 7.2) / 2, liftZ + liftD / 2, MAT.liftWall, 'arch');
+
+            // Rear-Right Staircase (between Grid C 8.33 and D 16.67, Row 1 to Row 3)
+            const stairCenterX = (GRID_X.C + GRID_X.D) / 2; // 12.5
+            // Dog-leg staircase flights
+            addStairs(parent, stairCenterX - 1.8, 0.4, GRID_Z[3] - 2.0, 3.4, height / 2, 9.0, 10, -1);
+            // Mid landing
+            addBox(parent, 7.4, 0.6, 3.6, stairCenterX, height / 2, GRID_Z[1] + 2.2, MAT.stair, 'arch');
+            addStairs(parent, stairCenterX + 1.8, height / 2, GRID_Z[1] + 4.0, 3.4, height / 2, 9.0, 10, 1);
+
+            // Staircase enclosure wall on Row 3
+            addBox(parent, GRID_X.D - GRID_X.C, height, 0.6, stairCenterX, height / 2, GRID_Z[3], MAT.interiorWall, 'arch');
+
+            // 6'x4' Toilet (Rear-Left, near Grid A-B, Row 1)
+            if (includeToilet && !isBasement) {
+                const tX = GRID_X.A + 3.5;
+                const tZ = GRID_Z[1] + 2.3;
+                addBox(parent, 6.0, 0.2, 4.0, tX, 0.5, tZ, MAT.toiletTile, 'arch');
+                // Toilet front & right partition walls
+                addBox(parent, 4.0, height - 0.5, 0.4, tX - 1.0, height / 2, tZ + 2.0, MAT.interiorWall, 'arch');
+                addBox(parent, 0.4, height - 0.5, 4.0, tX + 3.0, height / 2, tZ, MAT.interiorWall, 'arch');
+            }
+        }
+
+        // =====================================================================
+        // BUILD SITE & ENVIRONMENT
+        // =====================================================================
+        function buildSite() {
+            const siteGroup = new THREE.Group();
+
+            // Surrounding ground plane
+            const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.95 }));
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = -0.25;
+            ground.receiveShadow = true;
+            siteGroup.add(ground);
+
+            // Front Public Street (South / +Z)
+            const street = new THREE.Mesh(new THREE.BoxGeometry(160, 0.3, 28), MAT.asphalt);
+            street.position.set(0, -0.15, PLOT_D / 2 + 14);
+            street.receiveShadow = true;
+            siteGroup.add(street);
+
+            // Street dashed centerline
+            for (let x = -60; x <= 60; x += 12) {
+                const dash = new THREE.Mesh(new THREE.BoxGeometry(6, 0.05, 0.5), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+                dash.position.set(x, 0.02, PLOT_D / 2 + 14);
+                siteGroup.add(dash);
+            }
+
+            // 35' x 51' Plot Pad
+            const plotPad = new THREE.Mesh(new THREE.BoxGeometry(PLOT_W, 0.3, PLOT_D), MAT.plotGround);
+            plotPad.position.set(0, -0.15, 0);
+            plotPad.receiveShadow = true;
+            siteGroup.add(plotPad);
+
+            // 10' Wide Private Road on Left (West) side: X = -17.5 to -7.5
+            const privRoad = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.34, PLOT_D), MAT.privateRoad);
+            privRoad.position.set(-12.5, -0.13, 0);
+            privRoad.receiveShadow = true;
+            siteGroup.add(privRoad);
+
+            // Plot Boundary Outline (Glowing subtle line)
+            const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(PLOT_W, 0.4, PLOT_D));
+            const boundaryLine = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6 }));
+            boundaryLine.position.set(0, 0.05, 0);
+            siteGroup.add(boundaryLine);
+
+            // Front Entry Staircases (At Road Level Y = 0)
+            // Left & Right staircases going UP from Road (Y=0) to Ground Floor Passage (Y=4.5)
+            addStairs(siteGroup, GRID_X.A + 4.5, 0, GRID_Z[5] + 7.5, 7.5, 4.5, 6.5, 8, -1);
+            addStairs(siteGroup, GRID_X.D - 4.5, 0, GRID_Z[5] + 7.5, 7.5, 4.5, 6.5, 8, -1);
+
+            // Central staircase going DOWN from Road (Y=0) to Lower Ground Basement (Y=-6.0)
+            const centerX = (GRID_X.A + GRID_X.D) / 2;
+            addStairs(siteGroup, centerX, -6.0, GRID_Z[5] + 1.0, 6.5, 6.0, 6.5, 10, 1);
+
+            scene.add(siteGroup);
+        }
+
+        // =====================================================================
+        // 1. LOWER GROUND FLOOR (BASEMENT: Y = -6' to 4.5')
+        // =====================================================================
+        function buildLowerGround() {
+            const g = new THREE.Group();
+            const centerX = (GRID_X.A + GRID_X.D) / 2;
+            const centerZ = (GRID_Z[1] + GRID_Z[5]) / 2;
+
+            // Floor Slab
+            addBox(g, BASE_W, 0.6, BASE_D, centerX, 0.3, centerZ, MAT.basementFloor, 'struct');
+
+            // Structure (11 Columns + Tie Beams)
+            addFloorStructure(g, FLOOR_H, false);
+
+            // Retaining / Perimeter Walls (Left, Right, Rear)
+            addBox(g, 0.8, FLOOR_H, BASE_D, GRID_X.A, FLOOR_H / 2, centerZ, MAT.concreteWall, 'arch');
+            addBox(g, 0.8, FLOOR_H, BASE_D, GRID_X.D, FLOOR_H / 2, centerZ, MAT.concreteWall, 'arch');
+            addBox(g, BASE_W, FLOOR_H, 0.8, centerX, FLOOR_H / 2, GRID_Z[1], MAT.concreteWall, 'arch');
+
+            // Front Basement Wall with central wide entry opening
+            addBox(g, 8.0, FLOOR_H, 0.8, GRID_X.A + 4.0, FLOOR_H / 2, GRID_Z[5], MAT.darkAccent, 'arch');
+            addBox(g, 8.0, FLOOR_H, 0.8, GRID_X.D - 4.0, FLOOR_H / 2, GRID_Z[5], MAT.darkAccent, 'arch');
+            // Glass entry doors for Basement Hall
+            addBox(g, 7.8, 8.0, 0.25, centerX, 4.0, GRID_Z[5], MAT.glass, 'glass');
+
+            // Core (Lift + Staircase, no toilet in basement per plan)
+            addCore(g, FLOOR_H, false, true);
+
+            return g;
+        }
+
+        // =====================================================================
+        // 2. GROUND FLOOR (4 COMMERCIAL SHOPS: Y = 4.5' to 15')
+        // =====================================================================
+        function buildGroundFloor() {
+            const g = new THREE.Group();
+            const centerX = (GRID_X.A + GRID_X.D) / 2;
+            const centerZ = (GRID_Z[1] + GRID_Z[5]) / 2;
+
+            // Floor Slab
+            addBox(g, BASE_W, 0.6, BASE_D, centerX, 0.3, centerZ, MAT.floorTile, 'struct');
+            // Front passage slab
+            addBox(g, BASE_W, 0.6, 2.0, centerX, 0.3, GRID_Z[5] + 1.0, MAT.slab, 'struct');
+
+            // Structure
+            addFloorStructure(g, FLOOR_H, false);
+
+            // Exterior Walls (Left, Right, Rear)
+            addBox(g, 0.7, FLOOR_H, BASE_D, GRID_X.A, FLOOR_H / 2, centerZ, MAT.concreteWall, 'arch');
+            addBox(g, 0.7, FLOOR_H, BASE_D, GRID_X.D, FLOOR_H / 2, centerZ, MAT.concreteWall, 'arch');
+            addBox(g, BASE_W, FLOOR_H, 0.7, centerX, FLOOR_H / 2, GRID_Z[1], MAT.concreteWall, 'arch');
+
+            // 4' Wide Central Corridor walls separating Left Shops (01, 02) & Right Shops (03, 04)
+            // Left shops: 10' wide (X = -7.5 to +2.5)
+            // Corridor: 4' wide (X = +2.5 to +6.5)
+            // Right shops: 9'-4" wide (X = +6.5 to +16.67)
+            const leftShopWallX = GRID_X.A + 10.0; // +2.5
+            const rightShopWallX = leftShopWallX + 4.0; // +6.5
+
+            // Left Shops (Shop-01 rear 16'-3", Shop-02 front 13'-0")
+            const shopFrontZ = GRID_Z[5];
+            const shop12DividerZ = shopFrontZ - 13.0; // 3.67
+            const shop1BackZ = shop12DividerZ - 16.25; // -12.58
+
+            // Shop-01 & Shop-02 divider & back wall
+            addBox(g, 10.0, FLOOR_H - 0.5, 0.45, GRID_X.A + 5.0, FLOOR_H / 2, shop12DividerZ, MAT.interiorWall, 'arch');
+            addBox(g, 10.0, FLOOR_H - 0.5, 0.45, GRID_X.A + 5.0, FLOOR_H / 2, shop1BackZ, MAT.interiorWall, 'arch');
+            // Corridor-facing glass/shutter fronts for Shop-01 & Shop-02
+            addBox(g, 0.25, 8.2, 14.0, leftShopWallX, 4.4, (shop1BackZ + shop12DividerZ) / 2, MAT.glass, 'glass');
+            addBox(g, 0.25, 8.2, 11.0, leftShopWallX, 4.4, (shop12DividerZ + shopFrontZ) / 2, MAT.glass, 'glass');
+            // Front shutter/glass for Shop-02
+            addBox(g, 9.2, 8.5, 0.3, GRID_X.A + 5.0, 4.5, shopFrontZ, MAT.shutter, 'arch');
+
+            // Right Shops (Shop-03 rear 11'-7", Shop-04 front 12'-5")
+            const shop34DividerZ = shopFrontZ - 12.42; // 4.25 (Grid 4)
+            const shop3BackZ = shop34DividerZ - 11.6;  // -7.35 (Near Grid 3)
+
+            addBox(g, 9.8, FLOOR_H - 0.5, 0.45, rightShopWallX + 4.9, FLOOR_H / 2, shop34DividerZ, MAT.interiorWall, 'arch');
+            // Corridor-facing glass fronts for Shop-03 & Shop-04
+            addBox(g, 0.25, 8.2, 10.0, rightShopWallX, 4.4, (shop3BackZ + shop34DividerZ) / 2, MAT.glass, 'glass');
+            addBox(g, 0.25, 8.2, 10.5, rightShopWallX, 4.4, (shop34DividerZ + shopFrontZ) / 2, MAT.glass, 'glass');
+            // Front shutter/glass for Shop-04
+            addBox(g, 9.2, 8.5, 0.3, rightShopWallX + 4.9, 4.5, shopFrontZ, MAT.shutter, 'arch');
+
+            // Commercial Signage Band across Ground Floor front fascia
+            addBox(g, BASE_W + 0.4, 2.0, 0.5, centerX, FLOOR_H - 1.0, shopFrontZ + 0.3, MAT.signBoard, 'arch');
+
+            // Core (Lift + Staircase + 6'x4' Rear-Left Toilet)
+            addCore(g, FLOOR_H, true, false);
+
+            return g;
+        }
+
+        // =====================================================================
+        // 3. TYPICAL UPPER FLOOR (1ST, 2ND, 3RD FLOORS: 1350 SQ.FT + BALCONY)
+        // =====================================================================
+        function buildUpperFloor(floorNum) {
+            const g = new THREE.Group();
+            const fullW = BASE_W + CANTILEVER_L; // 29'-2"
+            const leftX = GRID_X.A - CANTILEVER_L; // -12.5
+            const centerX = (leftX + GRID_X.D) / 2; // +2.08
+            const centerZ = (GRID_Z[1] + GRID_Z[5]) / 2;
+
+            // Main Hall Slab + 4'-6" Front Cantilevered Balcony Slab
+            addBox(g, fullW, 0.6, BASE_D + BALCONY_D, centerX, 0.3, centerZ + BALCONY_D / 2, MAT.floorTile, 'struct');
+
+            // Structure (11 Columns + Cantilever Beams)
+            addFloorStructure(g, FLOOR_H, true);
+
+            // Exterior Walls (Right & Rear)
+            addBox(g, 0.7, FLOOR_H, BASE_D, GRID_X.D, FLOOR_H / 2, centerZ, MAT.concreteWall, 'arch');
+            addBox(g, fullW, FLOOR_H, 0.7, centerX, FLOOR_H / 2, GRID_Z[1], MAT.concreteWall, 'arch');
+
+            // Left Cantilevered Wall (facing 10' Private Road) with Modern Boxed Windows
+            addBox(g, 0.7, FLOOR_H, BASE_D, leftX, FLOOR_H / 2, centerZ, MAT.concreteWall, 'arch');
+            [-12.0, 2.0, 12.0].forEach(wz => {
+                // Dark grey architectural window frame box (inspired by 3D elevation)
+                addBox(g, 1.4, 5.8, 6.4, leftX - 0.35, 5.4, wz, MAT.darkAccent, 'arch');
+                addBox(g, 0.25, 5.0, 5.6, leftX - 0.1, 5.4, wz, MAT.glass, 'glass');
+            });
+
+            // Front Hall Facade (Full-height Modern Glass Curtain Wall facing Balcony)
+            addBox(g, fullW - 1.2, FLOOR_H - 1.2, 0.3, centerX, (FLOOR_H - 0.6) / 2 + 0.3, GRID_Z[5], MAT.glass, 'glass');
+            // Aluminum Mullions on Glass Facade
+            for (let mx = leftX + 4; mx < GRID_X.D; mx += 4.8) {
+                addBox(g, 0.2, FLOOR_H - 1.0, 0.45, mx, FLOOR_H / 2, GRID_Z[5], MAT.darkAccent, 'arch');
+            }
+
+            // 4'-6" Wide Front Balcony Features
+            const balFrontZ = GRID_Z[5] + BALCONY_D;
+            // Glass Railing + Stainless Top Rail
+            addBox(g, fullW, 3.4, 0.15, centerX, 2.3, balFrontZ - 0.1, MAT.glassRailing, 'glass');
+            addBox(g, fullW, 0.2, 0.25, centerX, 4.0, balFrontZ - 0.1, MAT.darkAccent, 'arch');
+            // Side Glass Railing on Left
+            addBox(g, 0.15, 3.4, BALCONY_D, leftX + 0.1, 2.3, GRID_Z[5] + BALCONY_D / 2, MAT.glassRailing, 'glass');
+
+            // Warm Wood-Slat Balcony Ceiling (Soffit)
+            addBox(g, fullW - 0.4, 0.25, BALCONY_D - 0.2, centerX, FLOOR_H - 0.15, GRID_Z[5] + BALCONY_D / 2, MAT.wood, 'arch');
+
+            // Vertical Wooden Architectural Louvers on Front Facade Corners (Matching Elevation)
+            const louverCount = 5;
+            for (let i = 0; i < louverCount; i++) {
+                // Right corner louvers on all floors
+                addBox(g, 0.35, FLOOR_H - 0.4, 0.8, GRID_X.D - 0.6 - i * 0.9, FLOOR_H / 2, balFrontZ - 0.4, MAT.wood, 'arch');
+                // Left accent louvers on 3rd floor
+                if (floorNum === 3) {
+                    addBox(g, 0.35, FLOOR_H - 0.4, 0.8, leftX + 1.0 + i * 0.9, FLOOR_H / 2, balFrontZ - 0.4, MAT.wood, 'arch');
+                }
+            }
+
+            // Core (Lift + Staircase + 6'x4' Rear-Left Toilet)
+            addCore(g, FLOOR_H, true, false);
+
+            return g;
+        }
+
+        // =====================================================================
+        // 4. TERRACE / ROOF (Y = 46.5'+)
+        // =====================================================================
+        function buildTerrace() {
+            const g = new THREE.Group();
+            const fullW = BASE_W + CANTILEVER_L;
+            const leftX = GRID_X.A - CANTILEVER_L;
+            const centerX = (leftX + GRID_X.D) / 2;
+            const centerZ = (GRID_Z[1] + GRID_Z[5]) / 2;
+            const balFrontZ = GRID_Z[5] + BALCONY_D;
+
+            // Main Roof Slab
+            addBox(g, fullW, 0.7, BASE_D + BALCONY_D, centerX, 0.35, centerZ + BALCONY_D / 2, MAT.slab, 'struct');
+
+            // Parapet Walls (3'-6" high)
+            addBox(g, 0.6, 3.5, BASE_D + BALCONY_D, leftX + 0.3, 2.1, centerZ + BALCONY_D / 2, MAT.concreteWall, 'arch');
+            addBox(g, 0.6, 3.5, BASE_D + BALCONY_D, GRID_X.D - 0.3, 2.1, centerZ + BALCONY_D / 2, MAT.concreteWall, 'arch');
+            addBox(g, fullW, 3.5, 0.6, centerX, 2.1, GRID_Z[1] + 0.3, MAT.concreteWall, 'arch');
+            // Front Terrace Glass Parapet
+            addBox(g, fullW, 3.5, 0.18, centerX, 2.1, balFrontZ - 0.15, MAT.glassRailing, 'glass');
+
+            // Modern Cantilevered Roof Canopy (Inspired by Engineer's 3D Elevation)
+            const canopyH = 10.5;
+            // Support Pillars
+            addBox(g, 1.4, canopyH, 1.4, leftX + 1.5, canopyH / 2, balFrontZ - 1.5, MAT.darkAccent, 'struct');
+            addBox(g, 1.4, canopyH, 1.4, GRID_X.D - 1.5, canopyH / 2, balFrontZ - 1.5, MAT.darkAccent, 'struct');
+            // Bold White Canopy Frame
+            addBox(g, fullW + 1.2, 1.2, 11.0, centerX, canopyH + 0.6, balFrontZ - 3.5, MAT.concreteWall, 'arch');
+            // Warm Wood-Slat Underside
+            addBox(g, fullW + 0.4, 0.3, 10.2, centerX, canopyH - 0.1, balFrontZ - 3.5, MAT.wood, 'arch');
+
+            // Vertical Louver Screen on Right Side of Terrace
+            for (let i = 0; i < 10; i++) {
+                addBox(g, 0.25, canopyH - 1.0, 0.6, GRID_X.D - 2.5 - i * 1.1, canopyH / 2, balFrontZ - 1.5, MAT.darkAccent, 'arch');
+            }
+
+            // Rear-Right Stair Mumty + Lift Machine Room
+            const coreW = GRID_X.D - GRID_X.B + 0.8;
+            const coreCenterX = (GRID_X.B + GRID_X.D) / 2;
+            const coreD = GRID_Z[3] - GRID_Z[1];
+            const coreCenterZ = (GRID_Z[1] + GRID_Z[3]) / 2;
+            addBox(g, coreW, 9.5, coreD, coreCenterX, 5.1, coreCenterZ, MAT.concreteWall, 'arch');
+            addBox(g, coreW + 1.0, 0.8, coreD + 1.0, coreCenterX, 10.1, coreCenterZ, MAT.darkAccent, 'arch');
+
+            // Subtle Planter Box with Greenery on Terrace Front
+            addBox(g, 7.0, 1.6, 1.8, centerX - 4.0, 1.4, balFrontZ - 1.5, MAT.darkAccent, 'arch');
+            addBox(g, 6.2, 1.4, 1.2, centerX - 4.0, 2.6, balFrontZ - 1.5, MAT.greenery, 'arch');
+
+            return g;
+        }
+
+        // =====================================================================
+        // VIEW MODES & UI CONTROLS
+        // =====================================================================
+        function setViewMode(mode) {
+            // Update button active states
+            document.querySelectorAll('.view-mode-btn').forEach(btn => {
+                const isActive = btn.dataset.mode === mode;
+                btn.className = isActive
+                    ? 'view-mode-btn px-2 py-1.5 rounded-lg text-xs font-medium bg-sky-500 text-white shadow transition'
+                    : 'view-mode-btn px-2 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition';
+            });
+
+            if (mode === 'architectural') {
+                archMeshes.forEach(m => {
+                    m.material = m.userData.origMat;
+                    m.material.wireframe = false;
+                    m.material.transparent = false;
+                    m.material.opacity = 1.0;
+                });
+                structMeshes.forEach(m => {
+                    m.material = m.userData.origMat;
+                    m.material.wireframe = false;
+                });
+                glassMeshes.forEach(m => {
+                    m.material = m.userData.origMat;
+                    m.material.wireframe = false;
+                    m.visible = true;
+                });
+            } else if (mode === 'structural') {
+                const ghostMat = new THREE.MeshStandardMaterial({
+                    color: 0xe2e8f0, transparent: true, opacity: 0.16, depthWrite: false
+                });
+                archMeshes.forEach(m => { m.material = ghostMat; });
+                structMeshes.forEach(m => {
+                    m.material = (m.userData.origMat === MAT.rccColumn || m.userData.origMat === MAT.liftWall)
+                        ? MAT.rccHighlight
+                        : m.userData.origMat;
+                    m.material.wireframe = false;
+                });
+                glassMeshes.forEach(m => { m.visible = false; });
+            } else if (mode === 'xray') {
+                const wireMat = new THREE.MeshBasicMaterial({
+                    color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.35
+                });
+                const structWire = new THREE.MeshBasicMaterial({
+                    color: 0xf43f5e, wireframe: true, transparent: true, opacity: 0.8
+                });
+                archMeshes.forEach(m => { m.material = wireMat; });
+                structMeshes.forEach(m => { m.material = structWire; });
+                glassMeshes.forEach(m => { m.visible = true; m.material = wireMat; });
+            }
+        }
+
+        function animateCameraTo(pos, target) {
+            camAnim = {
+                startPos: camera.position.clone(),
+                endPos: new THREE.Vector3(...pos),
+                startTarget: controls.target.clone(),
+                endTarget: new THREE.Vector3(...target),
+                progress: 0
+            };
+        }
+
+        function initUI() {
+            // Floor Toggles
+            const container = document.getElementById('floor-toggles');
+            floorConfigs.forEach(cfg => {
+                const row = document.createElement('label');
+                row.className = 'flex items-center justify-between p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 cursor-pointer transition';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-2.5 h-2.5 rounded-full" style="background:${cfg.color}"></span>
+                        <div>
+                            <div class="text-xs font-medium text-white leading-tight">${cfg.label}</div>
+                            <div class="text-[10px] text-slate-400">${cfg.sub}</div>
+                        </div>
+                    </div>
+                    <input type="checkbox" checked data-floor="${cfg.id}" class="floor-cb w-4 h-4 accent-sky-500 rounded cursor-pointer">
+                `;
+                container.appendChild(row);
+            });
+
+            document.querySelectorAll('.floor-cb').forEach(cb => {
+                cb.addEventListener('change', (e) => {
+                    const id = e.target.dataset.floor;
+                    if (floorGroups[id]) floorGroups[id].visible = e.target.checked;
+                });
+            });
+
+            document.getElementById('toggle-all-floors').addEventListener('click', () => {
+                document.querySelectorAll('.floor-cb').forEach(cb => {
+                    cb.checked = true;
+                    floorGroups[cb.dataset.floor].visible = true;
+                });
+            });
+
+            // Exploded View Slider
+            const slider = document.getElementById('explode-slider');
+            const explodeVal = document.getElementById('explode-val');
+            slider.addEventListener('input', (e) => {
+                const v = parseInt(e.target.value, 10);
+                explodeVal.textContent = v + '%';
+                targetExplode = (v / 100) * 14.0; // Up to 14 ft gap between floors
+            });
+
+            // View Mode Buttons
+            document.querySelectorAll('.view-mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => setViewMode(btn.dataset.mode));
+            });
+
+            // Camera Preset Buttons
+            const presets = {
+                iso:   { pos: [-56, 48, 62],  target: [2, 22, 0] },
+                front: { pos: [2, 26, 78],    target: [2, 22, 0] },
+                left:  { pos: [-78, 28, 8],   target: [2, 22, 0] },
+                top:   { pos: [2, 115, 0.1],  target: [2, 15, 0] },
+                shops: { pos: [-16, 12, 46],  target: [4, 9, 12] }
+            };
+            document.querySelectorAll('.cam-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const p = presets[btn.dataset.cam];
+                    if (p) animateCameraTo(p.pos, p.target);
+                });
+            });
+
+            // Collapsible HUD
+            const hudPanel = document.getElementById('hud-panel');
+            const hudLabel = document.getElementById('hud-toggle-label');
+            let hudOpen = true;
+            document.getElementById('toggle-hud-btn').addEventListener('click', () => {
+                hudOpen = !hudOpen;
+                hudPanel.style.display = hudOpen ? 'block' : 'none';
+                hudLabel.textContent = hudOpen ? 'Hide Controls' : 'Show Controls';
+            });
+
+            // Collapsible Specs
+            const specsContent = document.getElementById('specs-content');
+            const specsChevron = document.getElementById('specs-chevron');
+            let specsOpen = true;
+            document.getElementById('toggle-specs-btn').addEventListener('click', () => {
+                specsOpen = !specsOpen;
+                specsContent.style.display = specsOpen ? 'grid' : 'none';
+                specsChevron.style.transform = specsOpen ? 'rotate(0deg)' : 'rotate(180deg)';
+            });
+        }
+
+        // =====================================================================
+        // SCENE INITIALIZATION & ANIMATION LOOP
+        // =====================================================================
+        function initScene() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f172a);
+            scene.fog = new THREE.FogExp2(0x0f172a, 0.0032);
+
+            camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.5, 500);
+            camera.position.set(-56, 48, 62);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.1;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.target.set(2, 22, 0);
+            controls.maxPolarAngle = Math.PI / 2 - 0.02;
+            controls.minDistance = 15;
+            controls.maxDistance = 180;
+
+            // Daylight Lighting
+            const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.85);
+            scene.add(hemiLight);
+
+            const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+            sunLight.position.set(-55, 95, 65);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 10;
+            sunLight.shadow.camera.far = 250;
+            const d = 65;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            sunLight.shadow.bias = -0.0005;
+            scene.add(sunLight);
+
+            const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
+            fillLight.position.set(60, 40, -50);
+            scene.add(fillLight);
+
+            createMaterials();
+            buildSite();
+
+            // Build all 6 floors
+            floorGroups.lower   = buildLowerGround();
+            floorGroups.ground  = buildGroundFloor();
+            floorGroups.floor1  = buildUpperFloor(1);
+            floorGroups.floor2  = buildUpperFloor(2);
+            floorGroups.floor3  = buildUpperFloor(3);
+            floorGroups.terrace = buildTerrace();
+
+            floorConfigs.forEach(cfg => {
+                const grp = floorGroups[cfg.id];
+                grp.position.y = cfg.baseY;
+                scene.add(grp);
+            });
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Smooth Exploded View interpolation
+            if (Math.abs(targetExplode - currentExplode) > 0.01) {
+                currentExplode += (targetExplode - currentExplode) * 0.1;
+                floorConfigs.forEach(cfg => {
+                    floorGroups[cfg.id].position.y = cfg.baseY + cfg.explodeIndex * currentExplode;
+                });
+            }
+
+            // Smooth Camera Preset animation
+            if (camAnim) {
+                camAnim.progress += 0.04;
+                const t = Math.min(camAnim.progress, 1);
+                const ease = 1 - Math.pow(1 - t, 3);
+                camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+                controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+                if (t >= 1) camAnim = null;
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            try {
+                initScene();
+                initUI();
+                animate();
+            } catch (err) {
+                console.error('3D Model Init Error:', err);
+            }
+        };
+    </script>
+</body>
+</html>
